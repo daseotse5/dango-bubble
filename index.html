@@ -685,9 +685,11 @@ const cv = document.getElementById('cv'), g = cv.getContext('2d');
 let FULL = 780, H = 780, DPR = 2, SCALE = 1, now = 0, screen = 'home', S = null, li = 0, buttons = [], card = null;
 let cam = 0, aim = null, flight = null, fx = [], pressed = null, busy = 0, react = null, toast = null, swapT = -9;
 const TRIAL = false; // 試玩版：道具每次打開都補滿 3 個（build.py --artifact 會改成 true）
-const imgs = FACE_DATA.map(src => { const i = new Image(); i.src = src; return i; });
+const loading = []; // 圖片載入完才開始畫：泡泡會畫一次存起來重複用，太早畫會存到沒有臉的
+const loadImg = src => { const i = new Image(); loading.push(new Promise(ok => { i.onload = i.onerror = ok; })); i.src = src; return i; };
+const imgs = FACE_DATA.map(loadImg);
 const save = Object.assign({char: 0, picked: false, stars: {}, sound: true, day: '', items: {beam: 1, rainbow: 1, aim: 1, plus: 1}}, (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } })());
-const icons = Object.fromEntries(Object.entries(ICON_DATA).map(([k, v]) => { const i = new Image(); i.src = v; return [k, i]; }));
+const icons = Object.fromEntries(Object.entries(ICON_DATA).map(([k, v]) => [k, loadImg(v)]));
 if (TRIAL) save.items = {beam: 3, rainbow: 3, aim: 3, plus: 3};
 const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
 
@@ -1092,7 +1094,7 @@ cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointe
 cv.addEventListener('pointermove', e => { if (pressed || !aimable() || !(e.buttons || e.pointerType === 'touch')) return; const [x, y] = at(e); if (y < shootY() - 30 && y > 60) aim = {a: angleTo(x, y)}; else aim = null; });
 cv.addEventListener('pointerup', e => { const [x, y] = at(e); if (dragX !== null && Math.abs(x - dragX) > 46){ turnZone(x < dragX ? 1 : -1); sfx.tap(); dragX = pressed = null; return; } if (pressed){ const b = hitButton(x, y); if (b && b.id === pressed && b.f){ if (b.id !== 'swap') sfx.tap(); b.f(); } pressed = null; return; } if (aim && aimable() && !flight && busy <= now) fire(aim.a); aim = null; });
 cv.addEventListener('pointercancel', () => { aim = pressed = null; });
-addEventListener('resize', () => { resize(); if (S){ TOP = HUD + (S.level.boss ? bossH() : 0); S.view = viewUnits(); } }); resize(); requestAnimationFrame(frame);
+addEventListener('resize', () => { resize(); if (S){ TOP = HUD + (S.level.boss ? bossH() : 0); S.view = viewUnits(); } }); resize(); Promise.all(loading).then(() => requestAnimationFrame(frame));
 
 </script>
 </body>
